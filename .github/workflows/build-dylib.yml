@@ -1,0 +1,26 @@
+name: Build AshteDialog dylib
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile AshteDialog.dylib
+        run: |
+          xcrun -sdk iphoneos clang -arch arm64 \
+            -dynamiclib \
+            -miphoneos-version-min=14.0 \
+            -framework UIKit -framework Foundation -framework QuartzCore \
+            -install_name @rpath/AshteDialog.dylib \
+            AshteDialog.m -o AshteDialog.dylib
+
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: AshteDialog-dylib
+          path: AshteDialog.dylib
