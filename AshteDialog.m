@@ -3,17 +3,13 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <objc/runtime.h>
 
-static NSString *const kAshteBannerName = @"ashtemobile_banner.png";
-static NSString *const kAshteBannerURL  = @"https://github.com/ios94/dylib-Ashte/releases/download/assets/ashtemobile_banner.png";
 static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
 
-@interface AshteDialogCard : UIView
-@property (nonatomic, strong) UIImageView *bgImage;
-@property (nonatomic, strong) UIView *scrimView;
-@property (nonatomic, strong) CAGradientLayer *scrimGrad;
+@interface AshteBlackCard : UIView
+@property (nonatomic, strong) CAGradientLayer *bgGrad;
 @end
 
-@implementation AshteDialogCard
+@implementation AshteBlackCard
 
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
@@ -21,43 +17,30 @@ static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
         self.clipsToBounds = YES;
         self.layer.cornerRadius = 24.0f;
         self.layer.borderWidth = 1.2f;
-        self.layer.borderColor = [UIColor colorWithRed:0.12f green:0.39f blue:0.91f alpha:0.9f].CGColor;
-        self.backgroundColor = [UIColor colorWithRed:0.03f green:0.04f blue:0.08f alpha:1.0f];
+        self.layer.borderColor = [UIColor colorWithRed:0.12f green:0.39f blue:0.91f alpha:0.85f].CGColor;
+        self.backgroundColor = [UIColor colorWithRed:0.02f green:0.02f blue:0.03f alpha:1.0f];
 
-        _bgImage = [[UIImageView alloc] init];
-        _bgImage.contentMode = UIViewContentModeScaleAspectFill;
-        _bgImage.clipsToBounds = YES;
-        [self addSubview:_bgImage];
-
-        _scrimView = [[UIView alloc] init];
-        _scrimView.userInteractionEnabled = NO;
-        [self addSubview:_scrimView];
-
-        _scrimGrad = [CAGradientLayer layer];
-        _scrimGrad.colors = @[
-            (id)[UIColor colorWithRed:0.02f green:0.03f blue:0.06f alpha:0.20f].CGColor,
-            (id)[UIColor colorWithRed:0.02f green:0.03f blue:0.06f alpha:0.75f].CGColor,
-            (id)[UIColor colorWithRed:0.01f green:0.02f blue:0.05f alpha:0.96f].CGColor
+        _bgGrad = [CAGradientLayer layer];
+        _bgGrad.colors = @[
+            (id)[UIColor colorWithRed:0.08f green:0.09f blue:0.12f alpha:1.0f].CGColor,
+            (id)[UIColor colorWithRed:0.02f green:0.02f blue:0.03f alpha:1.0f].CGColor,
+            (id)[UIColor blackColor].CGColor
         ];
-        _scrimGrad.locations = @[@0.0f, @0.52f, @1.0f];
-        [_scrimView.layer addSublayer:_scrimGrad];
+        _bgGrad.locations = @[@0.0f, @0.55f, @1.0f];
+        [self.layer insertSublayer:_bgGrad atIndex:0];
     }
     return self;
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    self.bgImage.frame = self.bounds;
-    self.scrimView.frame = self.bounds;
-    self.scrimGrad.frame = self.bounds;
-    [self sendSubviewToBack:self.scrimView];
-    [self sendSubviewToBack:self.bgImage];
+    self.bgGrad.frame = self.bounds;
 }
 
 @end
 
 @interface AshteDialogOverlay : UIView
-@property (nonatomic, strong) AshteDialogCard *card;
+@property (nonatomic, strong) AshteBlackCard *card;
 @end
 
 @implementation AshteDialogOverlay
@@ -90,13 +73,13 @@ static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
     blurView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:blurView];
 
-    UIView *dim = [[UIView alloc] initWithFrame:self.bounds];
-    dim.backgroundColor = [UIColor colorWithWhite:0.0f alpha:0.68f];
-    dim.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self addSubview:dim];
+    UIView *blackDim = [[UIView alloc] initWithFrame:self.bounds];
+    blackDim.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.78f];
+    blackDim.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [self addSubview:blackDim];
 
-    CGFloat w = MIN(self.bounds.size.width - 32.0f, 390.0f);
-    self.card = [[AshteDialogCard alloc] init];
+    CGFloat w = MIN(self.bounds.size.width - 32.0f, 380.0f);
+    self.card = [[AshteBlackCard alloc] init];
     self.card.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:self.card];
 
@@ -111,7 +94,7 @@ static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
     UILabel *subtitle = [[UILabel alloc] init];
     subtitle.translatesAutoresizingMaskIntoConstraints = NO;
     subtitle.text = @"@AshteMobile — نوێترین وەشان و پەچەکان";
-    subtitle.textColor = [UIColor colorWithWhite:0.90f alpha:1.0f];
+    subtitle.textColor = [UIColor colorWithWhite:0.78f alpha:1.0f];
     subtitle.font = [UIFont systemFontOfSize:13.5f];
     subtitle.textAlignment = NSTextAlignmentCenter;
     subtitle.numberOfLines = 0;
@@ -130,12 +113,12 @@ static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
     UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     closeBtn.translatesAutoresizingMaskIntoConstraints = NO;
     [closeBtn setTitle:@"داخستن" forState:UIControlStateNormal];
-    [closeBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [closeBtn setTitleColor:[UIColor colorWithWhite:0.88f alpha:1.0f] forState:UIControlStateNormal];
     closeBtn.titleLabel.font = [UIFont boldSystemFontOfSize:14.0f];
-    closeBtn.backgroundColor = [UIColor colorWithWhite:0.12f alpha:0.80f];
+    closeBtn.backgroundColor = [UIColor colorWithWhite:1.0f alpha:0.08f];
     closeBtn.layer.cornerRadius = 14.0f;
     closeBtn.layer.borderWidth = 1.0f;
-    closeBtn.layer.borderColor = [UIColor colorWithWhite:1.0f alpha:0.22f].CGColor;
+    closeBtn.layer.borderColor = [UIColor colorWithWhite:1.0f alpha:0.16f].CGColor;
     [closeBtn addTarget:self action:@selector(closeDialog) forControlEvents:UIControlEventTouchUpInside];
     [self.card addSubview:closeBtn];
 
@@ -143,19 +126,20 @@ static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
         [self.card.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
         [self.card.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
         [self.card.widthAnchor constraintEqualToConstant:w],
-        [self.card.heightAnchor constraintGreaterThanOrEqualToConstant:315.0f],
+        [self.card.heightAnchor constraintGreaterThanOrEqualToConstant:230.0f],
 
+        [title.topAnchor constraintEqualToAnchor:self.card.topAnchor constant:26.0f],
         [title.leadingAnchor constraintEqualToAnchor:self.card.leadingAnchor constant:18.0f],
         [title.trailingAnchor constraintEqualToAnchor:self.card.trailingAnchor constant:-18.0f],
-        [title.bottomAnchor constraintEqualToAnchor:subtitle.topAnchor constant:-6.0f],
 
+        [subtitle.topAnchor constraintEqualToAnchor:title.bottomAnchor constant:8.0f],
         [subtitle.leadingAnchor constraintEqualToAnchor:self.card.leadingAnchor constant:18.0f],
         [subtitle.trailingAnchor constraintEqualToAnchor:self.card.trailingAnchor constant:-18.0f],
-        [subtitle.bottomAnchor constraintEqualToAnchor:tgBtn.topAnchor constant:-16.0f],
 
+        [tgBtn.topAnchor constraintEqualToAnchor:subtitle.bottomAnchor constant:22.0f],
         [tgBtn.leadingAnchor constraintEqualToAnchor:self.card.leadingAnchor constant:18.0f],
         [tgBtn.heightAnchor constraintEqualToConstant:44.0f],
-        [tgBtn.bottomAnchor constraintEqualToAnchor:self.card.bottomAnchor constant:-18.0f],
+        [tgBtn.bottomAnchor constraintEqualToAnchor:self.card.bottomAnchor constant:-20.0f],
 
         [closeBtn.leadingAnchor constraintEqualToAnchor:tgBtn.trailingAnchor constant:10.0f],
         [closeBtn.trailingAnchor constraintEqualToAnchor:self.card.trailingAnchor constant:-18.0f],
@@ -163,28 +147,6 @@ static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
         [closeBtn.heightAnchor constraintEqualToConstant:44.0f],
         [closeBtn.centerYAnchor constraintEqualToAnchor:tgBtn.centerYAnchor]
     ]];
-
-    [self loadImage];
-}
-
-- (void)loadImage {
-    UIImage *local = [UIImage imageNamed:kAshteBannerName];
-    if (local) {
-        self.card.bgImage.image = local;
-        return;
-    }
-
-    NSURL *url = [NSURL URLWithString:kAshteBannerURL];
-    if (!url) return;
-
-    [[[NSURLSession sharedSession] dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
-        if (err || !data.length) return;
-        UIImage *img = [UIImage imageWithData:data];
-        if (!img) return;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            self.card.bgImage.image = img;
-        });
-    }] resume];
 }
 
 - (void)openTelegram {
