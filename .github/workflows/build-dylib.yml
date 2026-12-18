@@ -15,7 +15,7 @@ jobs:
           xcrun -sdk iphoneos clang -arch arm64 \
             -dynamiclib \
             -miphoneos-version-min=14.0 \
-            -framework UIKit -framework Foundation -framework QuartzCore \
+            -framework UIKit -framework Foundation -framework QuartzCore -framework CoreGraphics \
             -install_name @rpath/AshteDialog.dylib \
             AshteDialog.m -o AshteDialog.dylib
 
