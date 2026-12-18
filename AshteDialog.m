@@ -1,9 +1,10 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <CoreGraphics/CoreGraphics.h>
 #import <objc/runtime.h>
 
 static NSString *const kAshteBannerName = @"ashtemobile_banner.png";
-static NSString *const kAshteBannerURL  = @"https://raw.githubusercontent.com/mzereashte94/Mzere/main/assets/ashtemobile_banner.png";
+static NSString *const kAshteBannerURL  = @"https://github.com/ios94/dylib-Ashte/releases/download/assets/ashtemobile_banner.png";
 static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
 
 @interface AshteDialogCard : UIView
@@ -205,10 +206,11 @@ static void (*orig_didBecomeActive)(id, SEL, UIApplication *);
 static void hooked_didBecomeActive(id self, SEL _cmd, UIApplication *app) {
     orig_didBecomeActive(self, _cmd, app);
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        UIWindow *win = app.keyWindow;
+        UIWindow *win = nil;
         if (@available(iOS 13.0, *)) {
             for (UIScene *s in app.connectedScenes) {
-                if (s.activationState == UISceneActivationStateForegroundActive && [s isKindOfClass:[UIWindowScene class]]) {
+                if (s.activationState == UISceneActivationStateForegroundActive &&
+                    [s isKindOfClass:[UIWindowScene class]]) {
                     UIWindowScene *ws = (UIWindowScene *)s;
                     for (UIWindow *w in ws.windows) {
                         if (w.isKeyWindow) { win = w; break; }
