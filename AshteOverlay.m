@@ -7,13 +7,13 @@ static NSString *const kAshteBrandTitle = @"AshteMobile";
 static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
 
 static BOOL gAshteAutoOpened = NO;
-static NSTimer *gAshteWatchTimer = nil;
+static NSTimer *gAshtePatchTimer = nil;
 
 @interface AshteModPatcher : NSObject
 + (instancetype)shared;
 - (void)openTelegramAuto;
 - (void)triggerStartupTelegram;
-- (void)startFastWatcher;
+- (void)startPatchLoop;
 - (void)applyVisualPatch;
 @end
 
@@ -48,22 +48,17 @@ static NSTimer *gAshteWatchTimer = nil;
 - (void)triggerStartupTelegram {
     if (gAshteAutoOpened) return;
     gAshteAutoOpened = YES;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         [self openTelegramAuto];
     });
 }
 
-- (void)startFastWatcher {
-    if (gAshteWatchTimer) return;
-    __block int ticks = 0;
-    gAshteWatchTimer = [NSTimer scheduledTimerWithTimeInterval:0.2 repeats:YES block:^(NSTimer * _Nonnull timer) {
-        ticks++;
+- (void)startPatchLoop {
+    if (gAshtePatchTimer) return;
+    gAshtePatchTimer = [NSTimer scheduledTimerWithTimeInterval:0.6 repeats:YES block:^(NSTimer * _Nonnull timer) {
         [[AshteModPatcher shared] applyVisualPatch];
-        if (ticks >= 90) {
-            [timer invalidate];
-            gAshteWatchTimer = nil;
-        }
     }];
+    [[NSRunLoop mainRunLoop] addTimer:gAshtePatchTimer forMode:NSRunLoopCommonModes];
 }
 
 - (UIImage *)loadAshteLogo {
@@ -80,23 +75,6 @@ static NSTimer *gAshteWatchTimer = nil;
         }
     }
     return nil;
-}
-
-- (BOOL)isModMenuContainer:(UIView *)view {
-    if ([view isKindOfClass:[UILabel class]]) {
-        NSString *raw = ((UILabel *)view).text;
-        NSString *t = raw ? [raw lowercaseString] : @"";
-        if ([t containsString:@"one-tap enable"] ||
-            [t containsString:@"stop writing"] ||
-            [t containsString:@"all currency"] ||
-            [t containsString:@"enter your main city"]) {
-            return YES;
-        }
-    }
-    for (UIView *sub in view.subviews) {
-        if ([self isModMenuContainer:sub]) return YES;
-    }
-    return NO;
 }
 
 - (BOOL)viewContainsKukaBadgeText:(UIView *)view {
@@ -165,24 +143,21 @@ static NSTimer *gAshteWatchTimer = nil;
 }
 
 - (void)patchView:(UIView *)view withLogo:(UIImage *)logo {
-    if (!view || [view isKindOfClass:[UIWindow class]]) {
+    if (!view) return;
+
+    if ([view isKindOfClass:[UIWindow class]]) {
         for (UIView *sub in [view.subviews copy]) {
             [self patchView:sub withLogo:logo];
         }
         return;
     }
 
-    BOOL insideModMenu = [self isModMenuContainer:view];
-
-    if (!insideModMenu) {
-        BOOL isSmallCircle = view.bounds.size.width >= 38 && view.bounds.size.width <= 96 &&
-                             fabs(view.bounds.size.width - view.bounds.size.height) <= 12;
-        if (isSmallCircle && ([self viewContainsKukaBadgeText:view] || view.layer.cornerRadius >= (view.bounds.size.width * 0.42))) {
-            if (logo) {
-                [self replaceKukaBadgeOnView:view withLogo:logo];
-                return;
-            }
-        }
+    // گۆڕینی باجی بچووکی بازنەیی KUKA بۆ لۆگۆی AshteMobile
+    BOOL isSmallCircle = view.bounds.size.width >= 38 && view.bounds.size.width <= 96 &&
+                         fabs(view.bounds.size.width - view.bounds.size.height) <= 12;
+    if (isSmallCircle && [self viewContainsKukaBadgeText:view] && logo) {
+        [self replaceKukaBadgeOnView:view withLogo:logo];
+        return;
     }
 
     if ([view isKindOfClass:[UIButton class]]) {
@@ -217,9 +192,12 @@ static NSTimer *gAshteWatchTimer = nil;
     dispatch_async(dispatch_get_main_queue(), ^{
         UIImage *logo = [self loadAshteLogo];
         UIApplication *app = [UIApplication sharedApplication];
+        if (!app) return;
+
         for (UIScene *s in app.connectedScenes) {
             if ([s isKindOfClass:[UIWindowScene class]]) {
                 for (UIWindow *w in ((UIWindowScene *)s).windows) {
+                    if (w.hidden || w.alpha == 0.0) continue;
                     [self patchView:w withLogo:logo];
                 }
             }
@@ -229,57 +207,10 @@ static NSTimer *gAshteWatchTimer = nil;
 
 @end
 
-static void AshteSwizzleIMP(Class cls, SEL orig, SEL repl) {
-    Method m1 = class_getInstanceMethod(cls, orig);
-    Method m2 = class_getInstanceMethod(cls, repl);
-    if (!m1 || !m2) return;
-    if (class_addMethod(cls, orig, method_getImplementation(m2), method_getTypeEncoding(m2))) {
-        class_replaceMethod(cls, repl, method_getImplementation(m1), method_getTypeEncoding(m1));
-    } else {
-        method_exchangeImplementations(m1, m2);
-    }
-}
-
-@interface UIViewController (AshtePatch)
-- (void)ashte_willAppear:(BOOL)animated;
-- (void)ashte_didAppear:(BOOL)animated;
-@end
-
-@implementation UIViewController (AshtePatch)
-- (void)ashte_willAppear:(BOOL)animated {
-    [self ashte_willAppear:animated];
-    [[AshteModPatcher shared] applyVisualPatch];
-}
-- (void)ashte_didAppear:(BOOL)animated {
-    [self ashte_didAppear:animated];
-    [[AshteModPatcher shared] applyVisualPatch];
-    [[AshteModPatcher shared] triggerStartupTelegram];
-}
-@end
-
-@interface UIApplication (AshtePatch)
-- (void)ashte_sendEvent:(UIEvent *)event;
-@end
-
-@implementation UIApplication (AshtePatch)
-- (void)ashte_sendEvent:(UIEvent *)event {
-    [self ashte_sendEvent:event];
-    static CFTimeInterval last = 0;
-    CFTimeInterval now = CACurrentMediaTime();
-    if (now - last > 0.45) {
-        last = now;
-        [[AshteModPatcher shared] applyVisualPatch];
-    }
-}
-@end
-
 __attribute__((constructor))
 static void AshteInit(void) {
-    AshteSwizzleIMP([UIViewController class], @selector(viewWillAppear:), @selector(ashte_willAppear:));
-    AshteSwizzleIMP([UIViewController class], @selector(viewDidAppear:), @selector(ashte_didAppear:));
-    AshteSwizzleIMP([UIApplication class], @selector(sendEvent:), @selector(ashte_sendEvent:));
-    dispatch_async(dispatch_get_main_queue(), ^{
-        [[AshteModPatcher shared] startFastWatcher];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [[AshteModPatcher shared] startPatchLoop];
         [[AshteModPatcher shared] applyVisualPatch];
         [[AshteModPatcher shared] triggerStartupTelegram];
     });
