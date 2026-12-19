@@ -1,4 +1,6 @@
 #import <UIKit/UIKit.h>
+#import <CoreGraphics/CoreGraphics.h>
+#import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 
 static NSString *const kAshteBrandTitle = @"AshteMobile";
@@ -167,11 +169,11 @@ static UIButton *gAshteLogoBtn = nil;
 
 - (void)dragLogo:(UIPanGestureRecognizer *)pan {
     UIView *v = pan.view;
-    UIWindow *win = v.superview;
+    UIView *win = v.superview;
     if (!win) return;
     CGPoint d = [pan translationInView:win];
     v.center = CGPointMake(v.center.x + d.x, v.center.y + d.y);
-    [pan setTranslation:CGPointZero inView:win];
+    [pan setTranslation:CGPointMake(0, 0) inView:win];
 }
 
 - (void)applyVisualPatch {
