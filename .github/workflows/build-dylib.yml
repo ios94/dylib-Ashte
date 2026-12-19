@@ -35,6 +35,7 @@ jobs:
             -framework UIKit \
             -framework Foundation \
             -framework QuartzCore \
+            -framework CoreGraphics \
             "${{ steps.find_src.outputs.SRC }}" \
             -o AshteOverlay.dylib
           codesign -f -s - AshteOverlay.dylib
