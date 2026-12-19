@@ -84,7 +84,8 @@ static NSTimer *gAshteWatchTimer = nil;
 
 - (BOOL)viewContainsKukaText:(UIView *)view {
     if ([view isKindOfClass:[UILabel class]]) {
-        NSString *t = [[((UILabel *)view).text ?: @""] lowercaseString];
+        NSString *rawText = ((UILabel *)view).text;
+        NSString *t = rawText ? [rawText lowercaseString] : @"";
         if ([t containsString:@"kuka"] || [t containsString:@"kalert"]) return YES;
     }
     for (UIView *sub in view.subviews) {
@@ -96,7 +97,6 @@ static NSTimer *gAshteWatchTimer = nil;
 - (void)replaceKukaBadgeOnView:(UIView *)view withLogo:(UIImage *)logo {
     if (!view || !logo) return;
 
-    // ئەگەر دوگمە یان کۆنترۆڵی بازنەیی KUKA بوو
     if ([view isKindOfClass:[UIControl class]]) {
         UIButton *btn = (UIButton *)view;
         [btn setImage:logo forState:UIControlStateNormal];
@@ -119,7 +119,6 @@ static NSTimer *gAshteWatchTimer = nil;
         return;
     }
 
-    // ئەگەر کۆنتێنەری KUKA بوو، لێبڵەکانی ناوی بشارەوە و وێنەکەی بخەرە سەر
     for (UIView *sub in view.subviews) {
         if ([sub isKindOfClass:[UILabel class]]) {
             sub.hidden = YES;
@@ -151,15 +150,14 @@ static NSTimer *gAshteWatchTimer = nil;
 - (void)patchView:(UIView *)view withLogo:(UIImage *)logo {
     if (!view) return;
 
-    // گۆڕینی باجی بازنەیی KUKA بۆ لۆگۆی AshteMobile لە شوێنی خۆیدا
     BOOL isCircularBadge = view.bounds.size.width >= 38 && view.bounds.size.width <= 130 &&
                            fabs(view.bounds.size.width - view.bounds.size.height) <= 16;
 
     if (isCircularBadge && ([self viewContainsKukaText:view] || view.layer.cornerRadius >= (view.bounds.size.width * 0.35))) {
-        // دوورکەوتنەوە لە گۆڕینی دوگمەکانی ناو مینیوی سپی
         NSString *btnTitle = @"";
         if ([view isKindOfClass:[UIButton class]]) {
-            btnTitle = [[((UIButton *)view) titleForState:UIControlStateNormal] lowercaseString] ?: @"";
+            NSString *rawTitle = [((UIButton *)view) titleForState:UIControlStateNormal];
+            btnTitle = rawTitle ? [rawTitle lowercaseString] : @"";
         }
         BOOL isMenuAction = [btnTitle containsString:@"enable"] ||
                             [btnTitle containsString:@"stop writing"] ||
@@ -172,7 +170,8 @@ static NSTimer *gAshteWatchTimer = nil;
 
     if ([view isKindOfClass:[UIButton class]]) {
         UIButton *btn = (UIButton *)view;
-        NSString *t = [[btn titleForState:UIControlStateNormal] lowercaseString] ?: @"";
+        NSString *rawTitle = [btn titleForState:UIControlStateNormal];
+        NSString *t = rawTitle ? [rawTitle lowercaseString] : @"";
         if ([t containsString:@"join channel"] ||
             [t containsString:@"join group"] ||
             [t containsString:@"kuka website"] ||
