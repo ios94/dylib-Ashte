@@ -10,6 +10,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Find AshteOverlay.m
+        id: find_src
+        run: |
+          SRC=$(find . -maxdepth 3 -name "AshteOverlay.m" -not -path "./.git/*" | head -n 1)
+          if [ -z "$SRC" ]; then
+            echo "AshteOverlay.m نەدۆزرایەوە! فایلەکانی ناو ڕێپۆ:"
+            ls -la
+            exit 1
+          fi
+          echo "SRC=$SRC" >> "$GITHUB_OUTPUT"
+
       - name: Compile AshteOverlay.dylib
         run: |
           SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
@@ -20,14 +31,21 @@ jobs:
             -framework UIKit \
             -framework Foundation \
             -framework QuartzCore \
-            ashte-overlay/AshteOverlay.m \
+            "${{ steps.find_src.outputs.SRC }}" \
             -o AshteOverlay.dylib
           codesign -f -s - AshteOverlay.dylib
+
+      - name: Collect Artifacts
+        run: |
+          mkdir -p dist
+          cp AshteOverlay.dylib dist/
+          LOGO=$(find . -maxdepth 3 -name "ashte_logo.png" -not -path "./.git/*" | head -n 1)
+          if [ -n "$LOGO" ]; then
+            cp "$LOGO" dist/ashte_logo.png
+          fi
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: AshteOverlay-dylib
-          path: |
-            AshteOverlay.dylib
-            ashte-overlay/ashte_logo.png
+          path: dist/*
