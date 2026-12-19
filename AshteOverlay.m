@@ -5,17 +5,15 @@
 
 static NSString *const kAshteBrandTitle = @"AshteMobile";
 static NSString *const kAshteTelegramURL = @"https://t.me/ashtemobile";
-static NSString *const kAshteGamesCountKey = @"AshteMobile_GamesCount";
-static NSInteger const kAshteGamesThreshold = 3;
 
 static BOOL gAshteAutoOpened = NO;
-static UIButton *gAshteLogoBtn = nil;
+static NSTimer *gAshteWatchTimer = nil;
 
 @interface AshteModPatcher : NSObject
 + (instancetype)shared;
 - (void)openTelegramAuto;
 - (void)triggerStartupTelegram;
-- (void)countGameAndMaybeOpenTelegram;
+- (void)startFastWatcher;
 - (void)applyVisualPatch;
 @end
 
@@ -55,17 +53,17 @@ static UIButton *gAshteLogoBtn = nil;
     });
 }
 
-- (void)countGameAndMaybeOpenTelegram {
-    NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
-    NSInteger c = [ud integerForKey:kAshteGamesCountKey] + 1;
-    if (c >= kAshteGamesThreshold) {
-        [ud setInteger:0 forKey:kAshteGamesCountKey];
-        [ud synchronize];
-        [self openTelegramAuto];
-    } else {
-        [ud setInteger:c forKey:kAshteGamesCountKey];
-        [ud synchronize];
-    }
+- (void)startFastWatcher {
+    if (gAshteWatchTimer) return;
+    __block int ticks = 0;
+    gAshteWatchTimer = [NSTimer scheduledTimerWithTimeInterval:0.15 repeats:YES block:^(NSTimer * _Nonnull timer) {
+        ticks++;
+        [[AshteModPatcher shared] applyVisualPatch];
+        if (ticks >= 100) {
+            [timer invalidate];
+            gAshteWatchTimer = nil;
+        }
+    }];
 }
 
 - (UIImage *)loadAshteLogo {
@@ -84,25 +82,93 @@ static UIButton *gAshteLogoBtn = nil;
     return nil;
 }
 
-- (UIWindow *)currentWindow {
-    UIApplication *app = [UIApplication sharedApplication];
-    for (UIScene *s in app.connectedScenes) {
-        if ([s isKindOfClass:[UIWindowScene class]]) {
-            UIWindowScene *ws = (UIWindowScene *)s;
-            for (UIWindow *w in ws.windows) {
-                if (w.isKeyWindow) return w;
-            }
-            if (ws.windows.firstObject) return ws.windows.firstObject;
-        }
+- (BOOL)viewContainsKukaText:(UIView *)view {
+    if ([view isKindOfClass:[UILabel class]]) {
+        NSString *t = [[((UILabel *)view).text ?: @""] lowercaseString];
+        if ([t containsString:@"kuka"] || [t containsString:@"kalert"]) return YES;
     }
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    return app.keyWindow ?: app.windows.firstObject;
-#pragma clang diagnostic pop
+    for (UIView *sub in view.subviews) {
+        if ([self viewContainsKukaText:sub]) return YES;
+    }
+    return NO;
 }
 
-- (void)patchView:(UIView *)view {
-    if (!view || view == gAshteLogoBtn) return;
+- (void)replaceKukaBadgeOnView:(UIView *)view withLogo:(UIImage *)logo {
+    if (!view || !logo) return;
+
+    // ئەگەر دوگمە یان کۆنترۆڵی بازنەیی KUKA بوو
+    if ([view isKindOfClass:[UIControl class]]) {
+        UIButton *btn = (UIButton *)view;
+        [btn setImage:logo forState:UIControlStateNormal];
+        [btn setImage:logo forState:UIControlStateHighlighted];
+        [btn setTitle:@"" forState:UIControlStateNormal];
+        btn.imageView.contentMode = UIViewContentModeScaleAspectFill;
+        btn.clipsToBounds = YES;
+        btn.layer.cornerRadius = MIN(btn.bounds.size.width, btn.bounds.size.height) / 2.0;
+        [btn removeTarget:nil action:NULL forControlEvents:UIControlEventAllEvents];
+        [btn addTarget:self action:@selector(openTelegramAuto) forControlEvents:UIControlEventTouchUpInside];
+        return;
+    }
+
+    if ([view isKindOfClass:[UIImageView class]]) {
+        UIImageView *iv = (UIImageView *)view;
+        iv.image = logo;
+        iv.contentMode = UIViewContentModeScaleAspectFill;
+        iv.clipsToBounds = YES;
+        iv.layer.cornerRadius = MIN(iv.bounds.size.width, iv.bounds.size.height) / 2.0;
+        return;
+    }
+
+    // ئەگەر کۆنتێنەری KUKA بوو، لێبڵەکانی ناوی بشارەوە و وێنەکەی بخەرە سەر
+    for (UIView *sub in view.subviews) {
+        if ([sub isKindOfClass:[UILabel class]]) {
+            sub.hidden = YES;
+            sub.alpha = 0.0;
+        } else if ([sub isKindOfClass:[UIImageView class]]) {
+            UIImageView *iv = (UIImageView *)sub;
+            iv.image = logo;
+            iv.contentMode = UIViewContentModeScaleAspectFill;
+            iv.clipsToBounds = YES;
+            iv.layer.cornerRadius = MIN(iv.bounds.size.width, iv.bounds.size.height) / 2.0;
+        }
+    }
+
+    UIImageView *overlay = [view viewWithTag:949494];
+    if (!overlay) {
+        overlay = [[UIImageView alloc] initWithFrame:view.bounds];
+        overlay.tag = 949494;
+        overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        overlay.contentMode = UIViewContentModeScaleAspectFill;
+        overlay.clipsToBounds = YES;
+        overlay.layer.cornerRadius = MIN(view.bounds.size.width, view.bounds.size.height) / 2.0;
+        overlay.userInteractionEnabled = NO;
+        [view addSubview:overlay];
+    }
+    overlay.image = logo;
+    [view bringSubviewToFront:overlay];
+}
+
+- (void)patchView:(UIView *)view withLogo:(UIImage *)logo {
+    if (!view) return;
+
+    // گۆڕینی باجی بازنەیی KUKA بۆ لۆگۆی AshteMobile لە شوێنی خۆیدا
+    BOOL isCircularBadge = view.bounds.size.width >= 38 && view.bounds.size.width <= 130 &&
+                           fabs(view.bounds.size.width - view.bounds.size.height) <= 16;
+
+    if (isCircularBadge && ([self viewContainsKukaText:view] || view.layer.cornerRadius >= (view.bounds.size.width * 0.35))) {
+        // دوورکەوتنەوە لە گۆڕینی دوگمەکانی ناو مینیوی سپی
+        NSString *btnTitle = @"";
+        if ([view isKindOfClass:[UIButton class]]) {
+            btnTitle = [[((UIButton *)view) titleForState:UIControlStateNormal] lowercaseString] ?: @"";
+        }
+        BOOL isMenuAction = [btnTitle containsString:@"enable"] ||
+                            [btnTitle containsString:@"stop writing"] ||
+                            [btnTitle containsString:@"currency"];
+        if (!isMenuAction && logo) {
+            [self replaceKukaBadgeOnView:view withLogo:logo];
+            return;
+        }
+    }
 
     if ([view isKindOfClass:[UIButton class]]) {
         UIButton *btn = (UIButton *)view;
@@ -124,64 +190,24 @@ static UIButton *gAshteLogoBtn = nil;
         if ([txt containsString:@"SimCity 1.86.1"] || [txt containsString:@"KAlert"] || [txt containsString:@"KUKA"]) {
             lbl.text = kAshteBrandTitle;
         }
-    } else if ([view isKindOfClass:[UIImageView class]]) {
-        UIImageView *iv = (UIImageView *)view;
-        if (iv.bounds.size.width > 36 && iv.bounds.size.height > 36 &&
-            fabs(iv.bounds.size.width - iv.bounds.size.height) < 12 &&
-            iv.layer.cornerRadius >= (iv.bounds.size.width * 0.4)) {
-            UIImage *logo = [self loadAshteLogo];
-            if (logo) {
-                iv.image = logo;
-                iv.contentMode = UIViewContentModeScaleAspectFill;
-            }
-        }
     }
 
     for (UIView *sub in [view.subviews copy]) {
-        [self patchView:sub];
+        [self patchView:sub withLogo:logo];
     }
-}
-
-- (void)ensureFloatingLogoInWindow:(UIWindow *)win {
-    if (!win) return;
-    if (!gAshteLogoBtn) {
-        CGFloat size = 64.0;
-        gAshteLogoBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-        gAshteLogoBtn.frame = CGRectMake(win.bounds.size.width - size - 24.0, 120.0, size, size);
-        gAshteLogoBtn.layer.cornerRadius = size / 2.0;
-        gAshteLogoBtn.clipsToBounds = YES;
-        gAshteLogoBtn.backgroundColor = [UIColor blackColor];
-        UIImage *logo = [self loadAshteLogo];
-        if (logo) {
-            [gAshteLogoBtn setImage:logo forState:UIControlStateNormal];
-            gAshteLogoBtn.imageView.contentMode = UIViewContentModeScaleAspectFill;
-        }
-        [gAshteLogoBtn addTarget:self action:@selector(openTelegramAuto) forControlEvents:UIControlEventTouchUpInside];
-        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(dragLogo:)];
-        [gAshteLogoBtn addGestureRecognizer:pan];
-    }
-    if (gAshteLogoBtn.superview != win) {
-        [gAshteLogoBtn removeFromSuperview];
-        [win addSubview:gAshteLogoBtn];
-    }
-    [win bringSubviewToFront:gAshteLogoBtn];
-}
-
-- (void)dragLogo:(UIPanGestureRecognizer *)pan {
-    UIView *v = pan.view;
-    UIView *win = v.superview;
-    if (!win) return;
-    CGPoint d = [pan translationInView:win];
-    v.center = CGPointMake(v.center.x + d.x, v.center.y + d.y);
-    [pan setTranslation:CGPointMake(0, 0) inView:win];
 }
 
 - (void)applyVisualPatch {
     dispatch_async(dispatch_get_main_queue(), ^{
-        UIWindow *win = [self currentWindow];
-        if (!win) return;
-        [self patchView:win];
-        [self ensureFloatingLogoInWindow:win];
+        UIImage *logo = [self loadAshteLogo];
+        UIApplication *app = [UIApplication sharedApplication];
+        for (UIScene *s in app.connectedScenes) {
+            if ([s isKindOfClass:[UIWindowScene class]]) {
+                for (UIWindow *w in ((UIWindowScene *)s).windows) {
+                    [self patchView:w withLogo:logo];
+                }
+            }
+        }
     });
 }
 
@@ -199,10 +225,15 @@ static void AshteSwizzleIMP(Class cls, SEL orig, SEL repl) {
 }
 
 @interface UIViewController (AshtePatch)
+- (void)ashte_willAppear:(BOOL)animated;
 - (void)ashte_didAppear:(BOOL)animated;
 @end
 
 @implementation UIViewController (AshtePatch)
+- (void)ashte_willAppear:(BOOL)animated {
+    [self ashte_willAppear:animated];
+    [[AshteModPatcher shared] applyVisualPatch];
+}
 - (void)ashte_didAppear:(BOOL)animated {
     [self ashte_didAppear:animated];
     [[AshteModPatcher shared] applyVisualPatch];
@@ -219,7 +250,7 @@ static void AshteSwizzleIMP(Class cls, SEL orig, SEL repl) {
     [self ashte_sendEvent:event];
     static CFTimeInterval last = 0;
     CFTimeInterval now = CACurrentMediaTime();
-    if (now - last > 1.2) {
+    if (now - last > 0.35) {
         last = now;
         [[AshteModPatcher shared] applyVisualPatch];
     }
@@ -228,9 +259,11 @@ static void AshteSwizzleIMP(Class cls, SEL orig, SEL repl) {
 
 __attribute__((constructor))
 static void AshteInit(void) {
+    AshteSwizzleIMP([UIViewController class], @selector(viewWillAppear:), @selector(ashte_willAppear:));
     AshteSwizzleIMP([UIViewController class], @selector(viewDidAppear:), @selector(ashte_didAppear:));
     AshteSwizzleIMP([UIApplication class], @selector(sendEvent:), @selector(ashte_sendEvent:));
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[AshteModPatcher shared] startFastWatcher];
         [[AshteModPatcher shared] applyVisualPatch];
         [[AshteModPatcher shared] triggerStartupTelegram];
     });
