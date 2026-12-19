@@ -10,15 +10,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find AshteOverlay.m
+      - name: Find Objective-C source
         id: find_src
         run: |
-          SRC=$(find . -maxdepth 3 -name "AshteOverlay.m" -not -path "./.git/*" | head -n 1)
+          SRC=$(find . -maxdepth 3 \( -name "AshteOverlay.m" -o -name "AshteDialog.m" \) -not -path "./.git/*" | head -n 1)
           if [ -z "$SRC" ]; then
-            echo "AshteOverlay.m نەدۆزرایەوە! فایلەکانی ناو ڕێپۆ:"
+            SRC=$(find . -maxdepth 2 -name "*.m" -not -path "./.git/*" | head -n 1)
+          fi
+          if [ -z "$SRC" ]; then
+            echo "هیچ فایلێکی .m نەدۆزرایەوە:"
             ls -la
             exit 1
           fi
+          echo "Using source: $SRC"
           echo "SRC=$SRC" >> "$GITHUB_OUTPUT"
 
       - name: Compile AshteOverlay.dylib
@@ -39,9 +43,8 @@ jobs:
         run: |
           mkdir -p dist
           cp AshteOverlay.dylib dist/
-          LOGO=$(find . -maxdepth 3 -name "ashte_logo.png" -not -path "./.git/*" | head -n 1)
-          if [ -n "$LOGO" ]; then
-            cp "$LOGO" dist/ashte_logo.png
+          if [ -f "ashte_logo.png" ]; then
+            cp ashte_logo.png dist/ashte_logo.png
           fi
 
       - name: Upload Artifact
