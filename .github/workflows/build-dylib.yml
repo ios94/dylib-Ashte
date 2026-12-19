@@ -1,4 +1,4 @@
-name: Build AshteDialog dylib
+name: Build AshteOverlay Dylib
 
 on:
   workflow_dispatch:
@@ -10,17 +10,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Compile AshteDialog.dylib
+      - name: Compile AshteOverlay.dylib
         run: |
-          xcrun -sdk iphoneos clang -arch arm64 \
-            -dynamiclib \
-            -miphoneos-version-min=14.0 \
-            -framework UIKit -framework Foundation \
-            -install_name @rpath/AshteDialog.dylib \
-            AshteDialog.m -o AshteDialog.dylib
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -dynamiclib \
+            -arch arm64 \
+            -isysroot "$SDK_PATH" \
+            -miphoneos-version-min=15.0 \
+            -framework UIKit \
+            -framework Foundation \
+            -framework QuartzCore \
+            ashte-overlay/AshteOverlay.m \
+            -o AshteOverlay.dylib
+          codesign -f -s - AshteOverlay.dylib
 
-      - name: Upload dylib
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AshteDialog-dylib
-          path: AshteDialog.dylib
+          name: AshteOverlay-dylib
+          path: |
+            AshteOverlay.dylib
+            ashte-overlay/ashte_logo.png
