@@ -56,10 +56,10 @@ static NSTimer *gAshteWatchTimer = nil;
 - (void)startFastWatcher {
     if (gAshteWatchTimer) return;
     __block int ticks = 0;
-    gAshteWatchTimer = [NSTimer scheduledTimerWithTimeInterval:0.15 repeats:YES block:^(NSTimer * _Nonnull timer) {
+    gAshteWatchTimer = [NSTimer scheduledTimerWithTimeInterval:0.2 repeats:YES block:^(NSTimer * _Nonnull timer) {
         ticks++;
         [[AshteModPatcher shared] applyVisualPatch];
-        if (ticks >= 100) {
+        if (ticks >= 90) {
             [timer invalidate];
             gAshteWatchTimer = nil;
         }
@@ -82,14 +82,30 @@ static NSTimer *gAshteWatchTimer = nil;
     return nil;
 }
 
-- (BOOL)viewContainsKukaText:(UIView *)view {
+- (BOOL)isModMenuContainer:(UIView *)view {
+    if ([view isKindOfClass:[UILabel class]]) {
+        NSString *t = [[((UILabel *)view).text ?: @""] lowercaseString];
+        if ([t containsString:@"one-tap enable"] ||
+            [t containsString:@"stop writing"] ||
+            [t containsString:@"all currency"] ||
+            [t containsString:@"enter your main city"]) {
+            return YES;
+        }
+    }
+    for (UIView *sub in view.subviews) {
+        if ([self isModMenuContainer:sub]) return YES;
+    }
+    return NO;
+}
+
+- (BOOL)viewContainsKukaBadgeText:(UIView *)view {
     if ([view isKindOfClass:[UILabel class]]) {
         NSString *rawText = ((UILabel *)view).text;
         NSString *t = rawText ? [rawText lowercaseString] : @"";
-        if ([t containsString:@"kuka"] || [t containsString:@"kalert"]) return YES;
+        if ([t isEqualToString:@"kuka"] || [t containsString:@"kuka"]) return YES;
     }
     for (UIView *sub in view.subviews) {
-        if ([self viewContainsKukaText:sub]) return YES;
+        if ([self viewContainsKukaBadgeText:sub]) return YES;
     }
     return NO;
 }
@@ -97,7 +113,7 @@ static NSTimer *gAshteWatchTimer = nil;
 - (void)replaceKukaBadgeOnView:(UIView *)view withLogo:(UIImage *)logo {
     if (!view || !logo) return;
 
-    if ([view isKindOfClass:[UIControl class]]) {
+    if ([view isKindOfClass:[UIButton class]]) {
         UIButton *btn = (UIButton *)view;
         [btn setImage:logo forState:UIControlStateNormal];
         [btn setImage:logo forState:UIControlStateHighlighted];
@@ -148,23 +164,24 @@ static NSTimer *gAshteWatchTimer = nil;
 }
 
 - (void)patchView:(UIView *)view withLogo:(UIImage *)logo {
-    if (!view) return;
-
-    BOOL isCircularBadge = view.bounds.size.width >= 38 && view.bounds.size.width <= 130 &&
-                           fabs(view.bounds.size.width - view.bounds.size.height) <= 16;
-
-    if (isCircularBadge && ([self viewContainsKukaText:view] || view.layer.cornerRadius >= (view.bounds.size.width * 0.35))) {
-        NSString *btnTitle = @"";
-        if ([view isKindOfClass:[UIButton class]]) {
-            NSString *rawTitle = [((UIButton *)view) titleForState:UIControlStateNormal];
-            btnTitle = rawTitle ? [rawTitle lowercaseString] : @"";
+    if (!view || [view isKindOfClass:[UIWindow class]]) {
+        for (UIView *sub in [view.subviews copy]) {
+            [self patchView:sub withLogo:logo];
         }
-        BOOL isMenuAction = [btnTitle containsString:@"enable"] ||
-                            [btnTitle containsString:@"stop writing"] ||
-                            [btnTitle containsString:@"currency"];
-        if (!isMenuAction && logo) {
-            [self replaceKukaBadgeOnView:view withLogo:logo];
-            return;
+        return;
+    }
+
+    // هەرگیز مینیوی سەرەکیی هاک مەشارەوە یان مەیگۆڕە
+    BOOL insideModMenu = [self isModMenuContainer:view];
+
+    if (!insideModMenu) {
+        BOOL isSmallCircle = view.bounds.size.width >= 38 && view.bounds.size.width <= 96 &&
+                             fabs(view.bounds.size.width - view.bounds.size.height) <= 12;
+        if (isSmallCircle && ([self viewContainsKukaBadgeText:view] || view.layer.cornerRadius >= (view.bounds.size.width * 0.42))) {
+            if (logo) {
+                [self replaceKukaBadgeOnView:view withLogo:logo];
+                return;
+            }
         }
     }
 
@@ -249,7 +266,7 @@ static void AshteSwizzleIMP(Class cls, SEL orig, SEL repl) {
     [self ashte_sendEvent:event];
     static CFTimeInterval last = 0;
     CFTimeInterval now = CACurrentMediaTime();
-    if (now - last > 0.35) {
+    if (now - last > 0.45) {
         last = now;
         [[AshteModPatcher shared] applyVisualPatch];
     }
