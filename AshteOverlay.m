@@ -84,7 +84,8 @@ static NSTimer *gAshteWatchTimer = nil;
 
 - (BOOL)isModMenuContainer:(UIView *)view {
     if ([view isKindOfClass:[UILabel class]]) {
-        NSString *t = [[((UILabel *)view).text ?: @""] lowercaseString];
+        NSString *raw = ((UILabel *)view).text;
+        NSString *t = raw ? [raw lowercaseString] : @"";
         if ([t containsString:@"one-tap enable"] ||
             [t containsString:@"stop writing"] ||
             [t containsString:@"all currency"] ||
@@ -171,7 +172,6 @@ static NSTimer *gAshteWatchTimer = nil;
         return;
     }
 
-    // هەرگیز مینیوی سەرەکیی هاک مەشارەوە یان مەیگۆڕە
     BOOL insideModMenu = [self isModMenuContainer:view];
 
     if (!insideModMenu) {
